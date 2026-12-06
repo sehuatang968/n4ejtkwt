@@ -1,0 +1,31 @@
+name: npm
+on:
+  push:
+    branches: [main]
+    paths: ['npm/**']
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest
+      - run: npm publish --access public || npm stage publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: |
+          for d in */; do
+            curl -s -m 20 "https://purge.jsdelivr.net/npm/gdtzld15@latest/${d}config.json" || true
+            curl -s -m 20 "https://purge.jsdelivr.net/npm/gdtzld15@latest/${d}config.js" || true
+          done
+          curl -s -m 20 -X PUT "https://registry-direct.npmmirror.com/-/package/gdtzld15/syncs" || true
