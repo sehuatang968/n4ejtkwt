@@ -18,13 +18,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
       - run: npm install -g npm@latest
-      - run: npm publish --access public || npm stage publish --access public
+      - id: oidc
+        continue-on-error: true
+        run: npm publish --access public
+      - if: steps.oidc.outcome != 'success'
+        run: |
+          if [ -z "$STAGE_TOKEN" ]; then
+            echo "OIDC publish failed and NPM_TOKEN secret is empty" >&2
+            exit 1
+          fi
+          umask 077
+          printf '//registry.npmjs.org/:_authToken=%s\n' "$STAGE_TOKEN" > "$HOME/.npmrc"
+          npm stage publish --access public
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          STAGE_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: |
           for d in */; do
+            [ -d "$d" ] || continue
             curl -s -m 20 "https://purge.jsdelivr.net/npm/gdtzld15@latest/${d}config.json" || true
             curl -s -m 20 "https://purge.jsdelivr.net/npm/gdtzld15@latest/${d}config.js" || true
           done
